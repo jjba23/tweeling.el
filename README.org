@@ -1,0 +1,83 @@
+#+title: tweeling.el — finding the same code in more than one place
+#+subtitle: a project-wide clone finder that needs no parser, no index and no network
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+language: en
+#+options: toc:2 num:nil
+#+description: Find the blocks of code a project writes more than once, rank them by what the repetition costs, and report them where a person will read it — every place a button that opens the file with the clone lit up.
+#+keywords: emacs, emacs-lisp, duplication, clone-detection, refactoring, project, code-quality
+
+A /tweeling/ is a twin.  Duplication is the one problem a compiler cannot see
+and a linter cannot name: every copy of a block is correct on its own line, and
+the bug is the count.  It is also invisible by construction — the second copy
+is in another file, and nobody reads two files at once.
+
+* What it does
+
+The scan reads the files the project says it has, then:
+
+1. every line is normalized — trailing space, indentation and runs of spaces
+   taken out — so code that was indented differently still matches;
+2. blank lines and comment-only lines are dropped, because a clone is the code,
+   not the prose around it;
+3. every window of `tweeling-min-lines` consecutive lines is indexed by its own
+   text; a window that appears twice is a place where two copies start;
+4. each match is *extended* forward as far as the two copies agree, which turns
+   "these six lines match" into "these sixty lines are the same sixty lines",
+   and the extensions are collected by the text of the whole run, so a clone
+   found from three of its windows is one clone and not three;
+5. what is left is filtered — a run shorter than the minimum, a run with one
+   place, a run inside a longer run with the same places — and sorted by what
+   it costs: the lines it repeats.
+
+The report is the point of it.  A list of findings a person has to read is a
+list a person does not read, so the buffer says what it found worst first,
+gives every place as a button that opens the file with the clone lit up, and
+offers the three things one wants next.
+
+* Installing
+
+#+begin_src emacs-lisp
+(use-package tweeling
+  :ensure (:host github :repo "jjba23/tweeling.el" :branch "main"))
+#+end_src
+
+* Using it
+
+~M-x tweeling-report~ asks for a directory — the project's root by default —
+and shows what is written twice there.
+
+| Key | What it does                                              |
+|-----+-----------------------------------------------------------|
+| ~n~ | the next cluster                                          |
+| ~p~ | the previous cluster                                      |
+| ~s~ | show the copies inside one file as well                   |
+| ~g~ | scan again                                                |
+| ~q~ | bury the report                                           |
+
+A block copied inside one file is hidden by default: it is a function waiting
+to be written.  The same block in two files is the one nobody notices, which is
+what ~tweeling-across-files-only~ means.
+
+| Setting                       | Default              | What it is                                    |
+|-------------------------------+----------------------+-----------------------------------------------|
+| ~tweeling-min-lines~          | 6                    | lines two places must share to be reported    |
+| ~tweeling-across-files-only~  | ~t~                  | ignore a copy made inside one file            |
+| ~tweeling-file-regexp~        | source files         | which files are read                          |
+| ~tweeling-max-file-size~      | ~(* 512 1024)~       | a bigger file is read on its own, if at all    |
+| ~tweeling-max-files~          | 3000                 | how many files one scan will read             |
+| ~tweeling-buffer-name~        | ~"*tweeling*"~       | where the report is written                   |
+
+* What it does not find
+
+It finds *text* that repeats, spelled the same way.  A copy whose variables
+were renamed is not found, and neither is a block reformatted between lines.
+That is the honest limit of a comparison that needs no parser, no index and no
+network — and it is the kind that catches what actually happens, which is a
+block pasted into a second file and then maintained twice.
+
+* Tests
+
+#+begin_src shell
+emacs -Q --batch -l tweeling-tests.el -f ert-run-tests-batch-and-exit
+#+end_src
