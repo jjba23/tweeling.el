@@ -7,6 +7,9 @@
 #+description: Find the blocks of code a project writes more than once, rank them by what the repetition costs, and report them where a person will read it — every place a button that opens the file with the clone lit up.
 [[https://github.com/jjba23/tweeling.el/actions/workflows/ci.yml][https://github.com/jjba23/tweeling.el/actions/workflows/ci.yml/badge.svg]] [[./badges/emacs-lisp.svg]] [[./badges/emacs-29.svg]] [[./badges/license-mit.svg]]
 
+`tweeling.el` is about 544 lines of Emacs Lisp.
+
+
 #+keywords: emacs, emacs-lisp, duplication, clone-detection, refactoring, project, code-quality
 
 A /tweeling/ is a twin.  Duplication is the one problem a compiler cannot see
