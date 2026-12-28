@@ -58,6 +58,9 @@
 (require 'seq)
 (require 'subr-x)
 
+(defconst tweeling-version "0.1.0"
+  "The version of this package.")
+
 (defgroup tweeling nil
   "Finding the same code in more than one place."
   :group 'tools)
@@ -82,7 +85,12 @@ a reader who is already looking at it; `s' in the report shows both."
   :group 'tweeling)
 
 (defcustom tweeling-file-regexp
-  "\\.\\(?:el\\|eld\\|scm\\|sld\\|sls\\|md\\|org\\|txt\\|rst\\|ya?ml\\|json\\|toml\\|ini\\|cfg\\|sh\\|bash\\|zsh\\|py\\|rb\\|rs\\|go\\|c\\|h\\|cc\\|cpp\\|hpp\\|java\\|kt\\|kts\\|groovy\\|ts\\|tsx\\|js\\|jsx\\|css\\|scss\\|html\\|sql\\|tf\\|nix\\|hs\\|lisp\\|clj\\)\\'"
+  (concat "\\.\\(?:el\\|eld\\|scm\\|sld\\|sls\\|md\\|org\\|txt"
+          "\\|rst\\|ya?ml\\|json\\|toml\\|ini\\|cfg\\|sh\\|bash"
+          "\\|zsh\\|py\\|rb\\|rs\\|go\\|c\\|h\\|cc\\|cpp\\|hpp"
+          "\\|java\\|kt\\|kts\\|groovy\\|ts\\|tsx\\|js\\|jsx"
+          "\\|css\\|scss\\|html\\|sql\\|tf\\|nix\\|hs\\|lisp"
+          "\\|clj\\)\\'")
   "The files that are read, by the name a code file has.
 
 A project also holds images, fonts, lock files and a `.git' directory; the
@@ -227,7 +235,8 @@ zero."
     length))
 
 (defun tweeling--occurrence (place files length)
-  "Return PLACE, a (FILE . INDEX) pair, as the occurrence of LENGTH lines."
+  "Return PLACE, a (FILE . INDEX) pair, as an occurrence in FILES.
+LENGTH is how many lines it covers."
   (let* ((lines (gethash (car place) files))
          (first (aref lines (cdr place)))
          (last (aref lines (1- (+ (cdr place) length)))))
@@ -284,7 +293,7 @@ is spent where there is a question to answer."
       collected)))
 
 (defun tweeling--contains-p (outer line)
-  "Return whether LINE, an occurrence, is inside the run OUTER holds."
+  "Return whether OUTER, a run, holds LINE, one of its occurrences."
   (seq-some (lambda (occurrence)
               (and (equal (nth 0 occurrence) (nth 0 line))
                    (<= (nth 1 occurrence) (nth 1 line))
@@ -292,7 +301,7 @@ is spent where there is a question to answer."
             (plist-get outer :occurrences)))
 
 (defun tweeling--filter (runs)
-  "Return RUNS worth reporting: long enough, twice, and not a piece of another.
+  "Return RUNS worth reporting: long enough, twice, not a piece of another.
 
 A run that sits inside a longer run in exactly the same places is the same
 finding said twice, and it is said the second time in a lower voice: it is
@@ -400,8 +409,8 @@ them are written more than once."
     (insert (propertize (format "%s\n" title) 'face 'bold))
     (insert (make-string (min 72 (max 40 (length title))) ?─) "\n")
     (if (zerop count)
-        (insert (propertize "\nNothing is written twice, as far as this can tell.\n"
-                            'face 'shadow))
+      (insert (propertize "\nNothing is written twice, as far as this can tell.\n"
+                          'face 'shadow))
       (insert (format "%d cluster%s · %d lines · %d of them written twice\n\n"
                       count (if (= count 1) "" "s") lines wasted)))
     (let ((number 0))
@@ -418,17 +427,17 @@ them are written more than once."
         (dolist (occurrence (sort (copy-sequence (plist-get run :occurrences))
                                   (lambda (one two)
                                     (if (equal (nth 0 one) (nth 0 two))
-                                        (< (nth 1 one) (nth 1 two))
+                                      (< (nth 1 one) (nth 1 two))
                                       (string< (nth 0 one) (nth 0 two))))))
           (insert "   ")
           (tweeling--button (nth 0 occurrence)
-                                        (nth 1 occurrence)
-                                        (nth 2 occurrence)))
+                            (nth 1 occurrence)
+                            (nth 2 occurrence)))
         (tweeling--preview (plist-get run :text))
         (insert "\n")))))
 
 (defvar-local tweeling--directory nil
-  "The directory the report in this buffer was made from.")
+              "The directory the report in this buffer was made from.")
 
 (defun tweeling--revert (&rest _)
   "Make the report in this buffer again, from the directory it names."
@@ -444,14 +453,14 @@ them are written more than once."
                             numbers))
          (target (if previous (car (last below)) (car below))))
     (if target
-        (progn
-          (goto-char (point-min))
-          (while (and (not (eobp))
-                      (not (equal (get-text-property
-                                   (point) 'tweeling-cluster)
-                                  target)))
-            (forward-line 1))
-          (beginning-of-line))
+      (progn
+        (goto-char (point-min))
+        (while (and (not (eobp))
+                    (not (equal (get-text-property
+                                 (point) 'tweeling-cluster)
+                                target)))
+          (forward-line 1))
+        (beginning-of-line))
       (message "That is the %s cluster" (if previous "first" "last")))))
 
 (defun tweeling--clusters ()
@@ -463,7 +472,7 @@ them are written more than once."
       (let ((next (next-single-property-change
                    position 'tweeling-cluster nil limit)))
         (if (or (null next) (<= next position))
-            (setq position (1+ position))
+          (setq position (1+ position))
           (let ((number (get-text-property next 'tweeling-cluster)))
             (when number (push number numbers))
             (setq position next)))))
@@ -524,7 +533,7 @@ being made again in the buffer it is already shown in."
                  (abbreviate-file-name directory) (length files)))
         (goto-char (point-min))))
     (if keep-window
-        (with-current-buffer buffer (goto-char (point-min)))
+      (with-current-buffer buffer (goto-char (point-min)))
       (pop-to-buffer buffer))
     (message "%d cluster%s of code written more than once"
              (length report) (if (= (length report) 1) "" "s"))

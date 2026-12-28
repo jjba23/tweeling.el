@@ -1,0 +1,101 @@
+# tweeling.el
+
+# SPDX-License-Identifier: MIT
+# Copyright © Josep Bigorra <jjbigorra@gmail.com>
+
+# The gate of maak.scm, run where maak itself is not installed: a GitHub
+# runner has Emacs and nothing else this package's automation needs, so the
+# steps of `maak check' are spelled out here rather than called.  They are the
+# same steps -- the ordered byte-compile, the suite, and the lint check -- so a
+# red build says what a red `maak check' would say at home.
+#
+# The matrix compiles without failing on a warning, because a warning only an
+# old byte compiler emits is not a compatibility failure; the lint job compiles
+# with warnings as errors, on the newest Emacs, where a warning is a defect.
+#
+# The `sift' job is the half of `maak lint' that is not Emacs: the formatter and
+# the linter the package is laid out with, run from the same `sift.yaml'.  It
+# is a job of its own because it needs neither a checkout of Emacs nor the
+# archive contents package-lint fetches, and it annotates the lines it finds on
+# the change rather than printing them into a log nobody opens.
+
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: tests on Emacs ${{ matrix.emacs_version }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        emacs_version:
+          - "29.4"
+          - "30.1"
+          - "31.1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: purcell/setup-emacs@master
+        with:
+          version: ${{ matrix.emacs_version }}
+      - name: Byte-compile the package and its suite
+        run: |
+          emacs -Q --batch -L . -L test -f batch-byte-compile \
+            tweeling.el \
+            test/tweeling-test.el
+      - name: Run the ERT suite
+        run: |
+          emacs -Q --batch -L . -L test -l test/tweeling-test.el \
+            -f ert-run-tests-batch-and-exit
+
+  lint:
+    name: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: purcell/setup-emacs@master
+        with:
+          version: "31.1"
+      - name: Byte-compile with warnings turned into errors
+        run: |
+          emacs -Q --batch -L . -L test \
+            --eval "(setq byte-compile-error-on-warn t)" \
+            -f batch-byte-compile \
+            tweeling.el
+      - name: checkdoc and package-lint
+        run: emacs -Q --batch -L . -L test -l scripts/lint.el
+
+  sift:
+    name: sift
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # sift is Scheme, and the action runs the checkout it ships with a Guile
+      # from the runner's packages: one apt-get, and no build.  A runner has
+      # neither sift nor Guile until this step, which is what the action says
+      # when it finds neither.
+      - name: Install Guile, the language sift is written in
+        run: |
+          sudo apt-get update -y
+          sudo apt-get install -y guile-3.0
+          # The action looks for `guile'.  Debian's package installs
+          # `guile-3.0' and registers the plain name through alternatives,
+          # which a non-interactive apt can leave unset.
+          command -v guile >/dev/null || \
+            sudo ln -s "$(command -v guile-3.0)" /usr/local/bin/guile
+      - uses: jjba23/sift@v1.40.5
+        with:
+          # `ci' is the two questions `maak sift' asks: is the tree formatted
+          # the way `sift.yaml' says, and is it clean.  The findings come back
+          # as annotations on the lines of the change; the action uploads
+          # nothing, so this job needs no permission beyond reading the tree.
+          paths: .
+          mode: ci
+          severity: warning
+          install: guile

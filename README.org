@@ -5,6 +5,8 @@
 #+language: en
 #+options: toc:2 num:nil
 #+description: Find the blocks of code a project writes more than once, rank them by what the repetition costs, and report them where a person will read it — every place a button that opens the file with the clone lit up.
+[[https://github.com/jjba23/tweeling.el/actions/workflows/ci.yml][https://github.com/jjba23/tweeling.el/actions/workflows/ci.yml/badge.svg]] [[./badges/emacs-lisp.svg]] [[./badges/emacs-29.svg]] [[./badges/license-mit.svg]]
+
 #+keywords: emacs, emacs-lisp, duplication, clone-detection, refactoring, project, code-quality
 
 A /tweeling/ is a twin.  Duplication is the one problem a compiler cannot see
@@ -79,5 +81,11 @@ block pasted into a second file and then maintained twice.
 * Tests
 
 #+begin_src shell
-emacs -Q --batch -l tweeling-tests.el -f ert-run-tests-batch-and-exit
+maak test
+#+end_src
+
+or, in a batch Emacs and without maak:
+
+#+begin_src shell
+emacs -Q --batch -L . -L test -l test/tweeling-test.el -f ert-run-tests-batch-and-exit
 #+end_src

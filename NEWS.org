@@ -1,0 +1,16 @@
+#+title: Changelog and News 📰
+#+author: Josep Bigorra
+#+email: jjbigorra@gmail.com
+#+options: toc:nil
+
+All notable changes to this project will be documented in this file.
+
+** v0.1.0 (2026-12-28)
+
+*** Added
+
+- *The package, extracted from heks-emacs.* `tweeling.el` is a project-wide clone finder that needs no parser, no index and no network, as a
+  package of its own: the code that was a module of that configuration, its
+  settings as `defcustom`s, and the tests that came with it.  What stayed
+  behind there is the recipe, the keys and the paragraph saying where the code
+  went.

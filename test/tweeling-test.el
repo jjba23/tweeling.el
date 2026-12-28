@@ -1,4 +1,4 @@
-;;; tweeling-tests.el --- The scan, the report and its keys  -*- lexical-binding: t -*-
+;;; test/tweeling-test.el --- The scan, the report and its keys  -*- lexical-binding: t -*-
 
 ;; SPDX-License-Identifier: MIT
 ;; Copyright © Josep Bigorra <jjbigorra@gmail.com>
@@ -11,7 +11,7 @@
 ;; written twice is one cluster and not four, that a block written once is not
 ;; a cluster, and that the report says where.
 ;;
-;;   emacs -Q --batch -l tweeling-tests.el -f ert-run-tests-batch-and-exit
+;;   emacs -Q --batch -l test/tweeling-test.el -f ert-run-tests-batch-and-exit
 
 ;;; Code:
 
@@ -19,11 +19,10 @@
 (require 'ert)
 
 (add-to-list 'load-path
-             (file-name-directory (or load-file-name buffer-file-name
-                                      default-directory)))
+             (expand-file-name ".." (file-name-directory (file-truename load-file-name))))
 (require 'tweeling)
 
-(defun tweeling-tests--temp-directory ()
+(defun tweeling-test--temp-directory ()
   "Return a new empty temporary directory."
   (make-temp-file "tweeling-tests-project-" t))
 
@@ -37,7 +36,7 @@
 ;; written once is not a cluster, and that the report says where.
 ;;
 
-(defconst tweeling-tests--shared-block
+(defconst tweeling-test--shared-block
   "(define (helper x y)
   (let* ((sum (+ x y))
          (product (* x y))
@@ -51,29 +50,29 @@
 "
   "A block of Scheme this configuration's tests copy into two files.")
 
-(defmacro tweeling-tests--with-project (files &rest body)
+(defmacro tweeling-test--with-project (files &rest body)
   "Run BODY in a temporary project holding FILES, an alist of name and text."
   (declare (indent 1))
-  `(let ((directory (tweeling-tests--temp-directory)))
+  `(let ((directory (tweeling-test--temp-directory)))
      (unwind-protect
-         (progn
-           (dolist (entry ',files)
-             (let ((file (expand-file-name (car entry) directory)))
-               (make-directory (file-name-directory file) t)
-               (with-temp-file file (insert (cdr entry)))))
-           (let ((default-directory directory))
-             (let (project-current)
-               ,@body)))
+       (progn
+         (dolist (entry ',files)
+           (let ((file (expand-file-name (car entry) directory)))
+             (make-directory (file-name-directory file) t)
+             (with-temp-file file (insert (cdr entry)))))
+         (let ((default-directory directory))
+           (let (project-current)
+             ,@body)))
        (delete-directory directory t))))
 
 (ert-deftest tweeling/a-block-in-two-files-is-one-cluster ()
-  (tweeling-tests--with-project (("a.scm" . ";;; a\n(define-module (a))\n\n")
-                           ("b.scm" . ";;; b\n(define-module (b))\n\n"))
+  (tweeling-test--with-project (("a.scm" . ";;; a\n(define-module (a))\n\n")
+                                ("b.scm" . ";;; b\n(define-module (b))\n\n"))
     ;; The same block, written twice, and nothing else.
     (with-temp-file (expand-file-name "a.scm" default-directory)
-      (insert ";;; a\n(define-module (a))\n\n" tweeling-tests--shared-block))
+      (insert ";;; a\n(define-module (a))\n\n" tweeling-test--shared-block))
     (with-temp-file (expand-file-name "b.scm" default-directory)
-      (insert ";;; b\n(define-module (b))\n\n" tweeling-tests--shared-block))
+      (insert ";;; b\n(define-module (b))\n\n" tweeling-test--shared-block))
     (let ((runs (tweeling-scan default-directory)))
       (should (= 1 (length runs)))
       (let ((run (car runs)))
@@ -95,48 +94,60 @@
                        '(("a.scm" 4 13) ("b.scm" 4 13))))))))
 
 (ert-deftest tweeling/a-block-written-once-is-not-a-cluster ()
-  (tweeling-tests--with-project (("a.scm" . ";;; a\n")
-                           ("b.scm" . ";;; b\n"))
+  (tweeling-test--with-project (("a.scm" . ";;; a\n")
+                                ("b.scm" . ";;; b\n"))
     (with-temp-file (expand-file-name "a.scm" default-directory)
-      (insert ";;; a\n(define-module (a))\n\n" tweeling-tests--shared-block))
+      (insert ";;; a\n(define-module (a))\n\n" tweeling-test--shared-block))
     (with-temp-file (expand-file-name "b.scm" default-directory)
       (insert ";;; b\n(define (b-only) 1)\n"))
     (should-not (tweeling-scan default-directory))))
 
 (ert-deftest tweeling/a-short-block-is-an-idiom-and-not-reported ()
-  (tweeling-tests--with-project (("a.el" . "(require 'cl-lib)\n")
-                           ("b.el" . "(require 'cl-lib)\n"))
+  (tweeling-test--with-project (("a.el" . "(require 'cl-lib)\n")
+                                ("b.el" . "(require 'cl-lib)\n"))
     (should-not (tweeling-scan default-directory))))
 
 (ert-deftest tweeling/a-block-copied-inside-one-file-is-hidden-until-asked-for ()
   (let ((tweeling-across-files-only t))
-    (tweeling-tests--with-project (("a.scm" . ""))
+    (tweeling-test--with-project (("a.scm" . ""))
       (with-temp-file (expand-file-name "a.scm" default-directory)
-        (insert tweeling-tests--shared-block "\n" tweeling-tests--shared-block))
+        (insert tweeling-test--shared-block "\n" tweeling-test--shared-block))
       (should-not (tweeling-scan default-directory))
       (let ((tweeling-across-files-only nil))
         (should (= 1 (length (tweeling-scan default-directory))))))))
 
 (ert-deftest tweeling/indentation-is-not-a-difference ()
   "The same code indented differently is the same code."
-  (tweeling-tests--with-project (("a.scm" . "")
-                           ("b.scm" . ""))
+  (tweeling-test--with-project (("a.scm" . "")
+                                ("b.scm" . ""))
     (with-temp-file (expand-file-name "a.scm" default-directory)
-      (insert "(define (helper x y)\n  (let* ((sum (+ x y))\n         (product (* x y))\n         (difference (- x y)))\n    (when (> sum 100)\n      (error \"too big\"))\n    (list sum product difference)))\n"))
+      (insert "(define (helper x y)\n"
+              "  (let* ((sum (+ x y))\n"
+              "         (product (* x y))\n"
+              "         (difference (- x y)))\n"
+              "    (when (> sum 100)\n"
+              "      (error \"too big\"))\n"
+              "    (list sum product difference)))\n"))
     (with-temp-file (expand-file-name "b.scm" default-directory)
-      (insert "(define (helper x y)\n      (let* ((sum (+ x y))\n   (product (* x y))\n               (difference (- x y)))\n  (when (> sum 100)\n      (error \"too big\"))\n      (list sum product difference)))\n"))
+      (insert "(define (helper x y)\n"
+              "      (let* ((sum (+ x y))\n"
+              "   (product (* x y))\n"
+              "               (difference (- x y)))\n"
+              "  (when (> sum 100)\n"
+              "      (error \"too big\"))\n"
+              "      (list sum product difference)))\n"))
     (should (= 1 (length (tweeling-scan default-directory))))))
 
 (ert-deftest tweeling/a-comment-is-not-code-and-is-not-compared ()
   "Two copies of a block are one cluster, whatever is said about them."
-  (tweeling-tests--with-project (("a.scm" . "")
-                           ("b.scm" . ""))
+  (tweeling-test--with-project (("a.scm" . "")
+                                ("b.scm" . ""))
     (with-temp-file (expand-file-name "a.scm" default-directory)
       (insert ";; the helper, written once\n    ;; and explained\n"
-              tweeling-tests--shared-block))
+              tweeling-test--shared-block))
     (with-temp-file (expand-file-name "b.scm" default-directory)
       (insert ";;; a different explanation\n;;; of the same thing\n"
-              tweeling-tests--shared-block))
+              tweeling-test--shared-block))
     (let ((runs (tweeling-scan default-directory)))
       (should (= 1 (length runs)))
       ;; The comment lines are not part of what is compared, so the
@@ -200,10 +211,10 @@
 
 (ert-deftest tweeling/the-scan-reads-what-is-code ()
   "A file that is not written to be read is not read."
-  (tweeling-tests--with-project (("a.scm" . "") ("image.png" . "not really a png"))
+  (tweeling-test--with-project (("a.scm" . "") ("image.png" . "not really a png"))
     (should (equal (mapcar #'file-name-nondirectory
                            (tweeling--candidate-files default-directory))
                    '("a.scm")))))
 
-(provide 'tweeling-tests)
-;;; tweeling-tests.el ends here
+(provide 'tweeling-test)
+;;; test/tweeling-test.el ends here

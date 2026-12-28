@@ -1,3 +1,2 @@
 *.elc
-*-autoloads.el
-.eldoc
+sift.sarif
